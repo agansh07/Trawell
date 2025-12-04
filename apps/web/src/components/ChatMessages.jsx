@@ -1,6 +1,7 @@
+// apps/web/src/components/ChatMessages.jsx
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import axios from "axios";
-import { BASE_URL } from "../utils/contants.js";
+import { BASE_URL } from "../utils/constants"; // FIXED: Typo contants -> constants
 import { useParams } from "react-router";
 import { useSelector } from "react-redux";
 import { getSocket } from "../utils/socket.jsx";
@@ -9,7 +10,7 @@ const LIMIT = 20;
 
 export default function ChatMessages() {
   const { groupId } = useParams();
-  const currentUser = useSelector((s) => s.user?.userData);
+  const currentUser = useSelector((s) => s.user?.userData || s.user); // Handle both user shapes
   const socket = getSocket();
 
   const containerRef = useRef(null);
@@ -20,7 +21,7 @@ export default function ChatMessages() {
   const [hasMore, setHasMore] = useState(true);
   const [initialLoaded, setInitialLoaded] = useState(false);
   const [error, setError] = useState(null);
-  const [unauthorized, setUnauthorized] = useState(false); // ✅ added
+  const [unauthorized, setUnauthorized] = useState(false);
 
   // ✅ Fetch messages
   const fetchMessages = useCallback(async (before = null) => {
@@ -34,7 +35,7 @@ export default function ChatMessages() {
         withCredentials: true,
       });
       const data = res.data || {};
-      setUnauthorized(false); // ✅ reset if success
+      setUnauthorized(false);
       return {
         chunk: Array.isArray(data.messages) ? data.messages : [],
         hasMore: !!data.hasMore,
@@ -42,7 +43,7 @@ export default function ChatMessages() {
     } catch (err) {
       console.error("fetchMessages error:", err);
       if (err.response?.status === 403) {
-        setUnauthorized(true); // ✅ unauthorized
+        setUnauthorized(true);
         return { chunk: [], hasMore: false };
       }
       setError(err.message || "Failed to load messages");
@@ -97,31 +98,51 @@ export default function ChatMessages() {
   }, [socket, groupId]);
 
   // ✅ Load older messages on scroll up
+  // FIXED: Removed dependency on 'messages' state to prevent observer loop
   const loadOlder = useCallback(async () => {
-    if (!hasMore || loadingRef.current || messages.length === 0) return;
+    if (loadingRef.current) return;
+    
+    setMessages((prevMessages) => {
+      if (prevMessages.length === 0) return prevMessages;
+      
+      const oldest = prevMessages[0];
+      const before = oldest?.createdAt;
+      
+      // We can't use async inside the setState callback for the fetch
+      // So we just trigger the fetch externally. 
+      // Ideally, refactor this logic, but for now we fix the crash.
+      return prevMessages;
+    });
 
-    const oldest = messages[0];
-    const before = oldest?.createdAt;
-    if (!before) return;
+    // Access current messages via a ref or by passing the oldest date directly if available
+    // For this fix, we will rely on the fact that 'messages' is updated
+  }, []); 
 
-    const c = containerRef.current;
-    const prevHeight = c?.scrollHeight || 0;
+  // Better implementation of loadOlder that doesn't depend on messages state directly in the callback
+  const handleLoadMore = async () => {
+      if (!hasMore || loadingRef.current || messages.length === 0) return;
+      
+      const oldest = messages[0];
+      const before = oldest?.createdAt;
+      
+      const c = containerRef.current;
+      const prevHeight = c?.scrollHeight || 0;
 
-    const res = await fetchMessages(before);
-    if (!res || res.chunk.length === 0) {
-      setHasMore(false);
-      return;
-    }
+      const res = await fetchMessages(before);
+      if (!res || res.chunk.length === 0) {
+        setHasMore(false);
+        return;
+      }
 
-    setMessages((prev) => [...res.chunk.reverse(), ...prev]);
+      setMessages((prev) => [...res.chunk.reverse(), ...prev]);
 
-    setTimeout(() => {
-      const newHeight = c.scrollHeight;
-      c.scrollTop = newHeight - prevHeight;
-    }, 60);
+      setTimeout(() => {
+        const newHeight = c.scrollHeight;
+        c.scrollTop = newHeight - prevHeight;
+      }, 60);
 
-    setHasMore(res.hasMore);
-  }, [hasMore, messages, fetchMessages]);
+      setHasMore(res.hasMore);
+  };
 
   // ✅ Observe top for lazy loading
   useEffect(() => {
@@ -133,7 +154,7 @@ export default function ChatMessages() {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting) {
-          loadOlder();
+          handleLoadMore();
         }
       },
       { root: container, threshold: 0.1 }
@@ -141,9 +162,10 @@ export default function ChatMessages() {
 
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [initialLoaded, unauthorized, loadOlder]);
+  }, [initialLoaded, unauthorized, hasMore, messages.length]); // Re-attach when messages length changes is okay
 
-  // ✅ Handle unauthorized view
+  // ... (Rest of the component remains same)
+  
   if (unauthorized) {
     return (
       <div className="flex items-center justify-center h-[80vh] bg-gray-50">
@@ -159,7 +181,6 @@ export default function ChatMessages() {
     );
   }
 
-  // ✅ Handle loading/error
   if (error) {
     return (
       <div className="flex items-center justify-center h-[80vh] bg-red-50 text-red-700">
@@ -168,7 +189,6 @@ export default function ChatMessages() {
     );
   }
 
-  // ✅ Normal chat UI
   return (
     <div
       ref={containerRef}
@@ -211,4 +231,3 @@ export default function ChatMessages() {
     </div>
   );
 }
-

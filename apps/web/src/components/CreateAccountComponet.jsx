@@ -6,7 +6,7 @@ import axios from "axios";
 import { useDispatch } from "react-redux";
 import { addUser } from "../utils/userSlice";
 import { useNavigate } from "react-router";
-import { BASE_URL } from "../utils/contants";
+import { BASE_URL } from "../utils/constants"; // Fixed typo: contants -> constants
 
 const CreateAccountComponent = ({ onClose }) => {
   const [emailId, setEmailId] = useState("");

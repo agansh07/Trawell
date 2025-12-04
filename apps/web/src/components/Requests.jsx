@@ -1,8 +1,8 @@
+// apps/web/src/components/Requests.jsx
 import React, { useEffect } from "react";
-// FIX: Changed 'contants' to 'constants'
 import { BASE_URL } from "../utils/constants";
 import { useDispatch, useSelector } from "react-redux";
-import { addRequest } from "../utils/requestSlice";
+import { addRequest } from "../utils/requestSlice"; // Re-using addRequest to update list
 import CardDemo from "./ConnectionCard"; 
 
 const Requests = () => {
@@ -41,13 +41,8 @@ const Requests = () => {
 
   const fetchRequests = async () => {
     try {
-      // FRONTEND ONLY MODE:
-      // Commented out real API call
-      // const res = await axios.get(`${BASE_URL}/user/connections/pending`, { ... });
-      
       console.log("Loading mock requests...");
       dispatch(addRequest(MOCK_REQUESTS));
-      
     } catch (err) {
       console.log(err);
     }
@@ -56,12 +51,13 @@ const Requests = () => {
   const reviewRequest = async (status, requestId) => {
     try {
       // FRONTEND ONLY MODE:
-      // Simulate API success
       console.log(`Request ${requestId} ${status}ed!`);
       
-      // Manually remove the request from the list to update UI
-      // In a real app, you might refetch or dispatch a removal action
-      alert(`Successfully ${status}ed request!`);
+      // FIXED: Update UI state by filtering out the handled request
+      if (reqs) {
+          const updatedRequests = reqs.filter(r => r._id !== requestId);
+          dispatch(addRequest(updatedRequests));
+      }
       
     } catch (error) {
       console.log(error);
@@ -73,7 +69,7 @@ const Requests = () => {
   }, []);
 
   if (!reqs) return null;
-  if (reqs.length === 0) return <h1>No Requests Found</h1>;
+  if (reqs.length === 0) return <h1 className="text-center mt-10 text-xl">No Pending Requests</h1>;
 
   return (
     <div className="text-center p-4">

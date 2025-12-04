@@ -1,5 +1,5 @@
 import { createContext, useMemo ,useContext} from "react";
-import { BASE_URL } from "../utils/contants.js";
+import { BASE_URL } from "../utils/constants.js"; // Fixed typo: contants.js -> constants.js
 import { io } from "socket.io-client";
 
 const SocketContext=createContext();
