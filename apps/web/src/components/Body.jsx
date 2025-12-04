@@ -6,22 +6,25 @@ import Footer from "./Footer";
 import { Outlet, useLocation } from "react-router";
 import MainBackground from "./MainBackground";
 import CreateAccount from "./CreateAccount";
-import axios from "axios";
-import { BASE_URL } from "../utils/contants";
+// FIX: Changed 'contants' to 'constants'
+import { BASE_URL } from "../utils/constants";
 import { addUser } from "../utils/userSlice";
 import Sidebar from "./Sidebar";
 
 const Body = () => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(true); // Default sidebar to open for better UX
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const user = useSelector((store) => store.user);
   const location = useLocation();
 
-  // Fetch user data only if not available
   const fetchUser = async () => {
-    if (user) return; // Prevents unnecessary API calls if user is already loaded
-    try {
+    // FRONTEND ONLY MODE:
+    // We already initialized 'user' with MOCK_USER in userSlice.js.
+    // So we skip the API call here to prevent errors.
+    if (user) return; 
+    
+    /* try {
       const res = await axios.get(`${BASE_URL}/user/1`, {
         withCredentials: true,
       });
@@ -29,33 +32,44 @@ const Body = () => {
     } catch (err) {
       if (err.response?.status === 401) navigate("/");
       console.error(err);
-    }
+    } 
+    */
   };
 
-  // Call fetchUser when the component mounts
   useEffect(() => {
     fetchUser();
-  }, []); // Runs only once when Body is mounted
+  }, []);
 
   const toggleSidebar = () => {
     setIsOpen((prev) => !prev);
   };
 
-  // Hide MainBackground & Footer only on /feed or /profile
+  // Logic to hide background/footer on specific pages
   const hideBackgroundAndFooter =
-    location.pathname === "/feed" || location.pathname === "/profile" || location.pathname === "/connections" || location.pathname === "/requests";
+    location.pathname === "/feed" || 
+    location.pathname === "/profile" || 
+    location.pathname === "/connections" || 
+    location.pathname === "/requests" ||
+    location.pathname === "/trips" ||     // Added Trips
+    location.pathname === "/cost-split";  // Added Cost Split
 
   return (
-    <div >
+    <div>
       <Header toggleSidebar={toggleSidebar} />
+      
       {!hideBackgroundAndFooter && <MainBackground />}
-      {!hideBackgroundAndFooter && <CreateAccount />}
-      <div className="flex w-full">
-  {location.pathname !== "/" && <Sidebar isOpen={isOpen} />}
-  <div className="flex-grow flex justify-center items-center">
-    <Outlet />
-  </div>
-</div>
+      
+      {/* Hide CreateAccount modal for logged-in mock user context */}
+      {/* {!hideBackgroundAndFooter && <CreateAccount />} */}
+
+      <div className="flex w-full min-h-[calc(100vh-64px)]"> 
+        {/* Only show Sidebar on main app pages, not landing page */}
+        {location.pathname !== "/" && <Sidebar isOpen={isOpen} />}
+        
+        <div className="flex-grow flex justify-center bg-gray-50 p-4">
+          <Outlet />
+        </div>
+      </div>
 
       {!hideBackgroundAndFooter && <Footer />}
     </div>
